@@ -1,51 +1,73 @@
-plugins {
-    id 'net.fabricmc.fabric-loom' version '1.20.2'
-}
+name: Build Claude Mod
 
-group = 'ru.claude'
-version = '2.2.0'
+on:
+  push:
+  workflow_dispatch:
 
-base {
-    archivesName = 'claude-mod'
-}
+permissions:
+  contents: read
 
-dependencies {
-    minecraft 'com.mojang:minecraft:26.3'
-    implementation 'net.fabricmc:fabric-loader:0.20.1'
-    implementation 'net.fabricmc.fabric-api:fabric-api:0.170.0+26.3'
-}
+env:
+  JAVA_VERSION: '25'
+  GRADLE_VERSION: '9.9.4'
 
-processResources {
-    def modVersion = project.version
-    inputs.property 'version', modVersion
-    filteringCharset = 'UTF-8'
-    filesMatching('fabric.mod.json') {
-        expand 'version': modVersion
-    }
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-tasks.withType(JavaCompile).configureEach {
-    options.release = 25
-    options.encoding = 'UTF-8'
-}
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
 
-tasks.named('test') {
-    failOnNoDiscoveredTests = false
-}
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
 
-tasks.register('runParserTests', JavaExec) {
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'ru.claude.CommandParserTest'
-}
+      - name: Prepare source project
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f build.gradle ]]; then
+            echo "BUILD_DIR=." >> "$GITHUB_ENV"
+          else
+            archive="claude-mod-v2.2.0-source.zip"
+            if [[ ! -f "$archive" ]]; then
+              echo "Expected source archive not found: $archive"
+              exit 1
+            fi
+            mkdir -p _build_src
+            unzip -q "$archive" -d _build_src
+            test -f _build_src/build.gradle
+            echo "BUILD_DIR=_build_src" >> "$GITHUB_ENV"
+          fi
 
-tasks.named('check') {
-    dependsOn tasks.named('runParserTests')
-}
+      - name: Validate project metadata and resources
+        run: |
+          test -f "$BUILD_DIR/src/main/resources/fabric.mod.json"
+          python3 -m json.tool "$BUILD_DIR/src/main/resources/fabric.mod.json" >/dev/null
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/entity/claude.png"
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/background.png"
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/portrait.png"
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_pvp.png"
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_survival.png"
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_build.png"
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-    withSourcesJar()
-}
+      - name: Build mod
+        run: gradle -p "$BUILD_DIR" clean build --no-daemon
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-mod-2.2.0-minecraft-26.3
+          path: |
+            build/libs/*.jar
+            _build_src/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
