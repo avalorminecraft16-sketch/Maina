@@ -1,20 +1,51 @@
-name: Build mod
-on: [push, workflow_dispatch]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: if ls *.zip >/dev/null 2>&1; then unzip -o '*.zip'; fi
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.9.4'
-      - run: gradle build --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: claude-mod
-          path: build/libs/*.jar
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+
+group = 'ru.claude'
+version = '2.2.0'
+
+base {
+    archivesName = 'claude-mod'
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.3'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.170.0+26.3'
+}
+
+processResources {
+    def modVersion = project.version
+    inputs.property 'version', modVersion
+    filteringCharset = 'UTF-8'
+    filesMatching('fabric.mod.json') {
+        expand 'version': modVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
+}
+
+tasks.register('runParserTests', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ru.claude.CommandParserTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('runParserTests')
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
+}
