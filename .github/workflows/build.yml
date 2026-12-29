@@ -34,42 +34,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Files in repo root:"
-          ls -la
           if [[ -f build.gradle ]]; then
             echo "BUILD_DIR=." >> "$GITHUB_ENV"
           else
-            archive="$(ls -t *.zip 2>/dev/null | head -n 1 || true)"
-            if [[ -z "$archive" ]]; then
-              echo "No .zip archive found in repo root!"
+            archive="claude-mod-v2.5.0-source.zip"
+            if [[ ! -f "$archive" ]]; then
+              archive="$(ls -1t claude-mod-v2.5*.zip claude-mod-*-source*.zip *.zip 2>/dev/null | head -n 1 || true)"
+            fi
+            if [[ -z "$archive" || ! -f "$archive" ]]; then
+              echo "Expected source archive not found: claude-mod-v2.5.0-source.zip"
               exit 1
             fi
-            echo "Using archive: $archive"
+            echo "Using source archive: $archive"
             mkdir -p _build_src
             unzip -q "$archive" -d _build_src
-            if [[ ! -f _build_src/build.gradle ]]; then
-              found="$(find _build_src -maxdepth 2 -name build.gradle | head -n 1 || true)"
-              if [[ -z "$found" ]]; then
-                echo "build.gradle not found inside $archive"
-                find _build_src -maxdepth 3
-                exit 1
-              fi
-              echo "BUILD_DIR=$(dirname "$found")" >> "$GITHUB_ENV"
-            else
-              echo "BUILD_DIR=_build_src" >> "$GITHUB_ENV"
-            fi
+            test -f _build_src/build.gradle
+            echo "BUILD_DIR=_build_src" >> "$GITHUB_ENV"
           fi
 
       - name: Validate project metadata and resources
         run: |
           test -f "$BUILD_DIR/src/main/resources/fabric.mod.json"
           python3 -m json.tool "$BUILD_DIR/src/main/resources/fabric.mod.json" >/dev/null
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/sounds.json"
+          python3 -m json.tool "$BUILD_DIR/src/main/resources/assets/claude/sounds.json" >/dev/null
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/entity/claude.png"
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/background.png"
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/portrait.png"
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_pvp.png"
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_survival.png"
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_build.png"
+          test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_servant.png"
 
       - name: Build mod
         run: gradle -p "$BUILD_DIR" clean build --no-daemon
@@ -77,9 +72,9 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: claude-mod-2.2.0-minecraft-26.3
+          name: claude-mod-2.5.0-minecraft-26.3
           path: |
             build/libs/*.jar
-            _build_src/**/build/libs/*.jar
+            _build_src/build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
