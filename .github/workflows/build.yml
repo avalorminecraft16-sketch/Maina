@@ -34,22 +34,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -f build.gradle ]]; then
-            echo "BUILD_DIR=." >> "$GITHUB_ENV"
-          else
-            archive="claude-mod-v2.9.17-source.zip"
-            if [[ ! -f "$archive" ]]; then
-              archive="$(ls -1t claude-mod-v2.8*.zip claude-mod-*-source*.zip *.zip 2>/dev/null | head -n 1 || true)"
-            fi
-            if [[ -z "$archive" || ! -f "$archive" ]]; then
-              echo "Expected source archive not found: claude-mod-v2.9.17-source.zip"
-              exit 1
-            fi
-            echo "Using source archive: $archive"
+          archive="kotyara-v2.9.25-source.zip"
+          if [[ -f "$archive" ]]; then
+            echo "Using versioned source archive: $archive"
+            rm -rf _build_src
             mkdir -p _build_src
             unzip -q "$archive" -d _build_src
             test -f _build_src/build.gradle
             echo "BUILD_DIR=_build_src" >> "$GITHUB_ENV"
+          elif [[ -f build.gradle ]]; then
+            echo "No versioned source archive found; building repository root."
+            echo "BUILD_DIR=." >> "$GITHUB_ENV"
+          else
+            echo "Expected kotyara-v2.9.25-source.zip or root build.gradle was not found."
+            exit 1
           fi
 
       - name: Validate project metadata and resources
@@ -66,13 +64,13 @@ jobs:
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_build.png"
           test -f "$BUILD_DIR/src/main/resources/assets/claude/textures/gui/icon_servant.png"
 
-      - name: Build mod
-        run: gradle -p "$BUILD_DIR" clean build --no-daemon
+      - name: Run parser regression tests and build mod
+        run: gradle -p "$BUILD_DIR" clean check build --no-daemon
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: claude-mod-2.9.17-minecraft-26.3
+          name: kotyara-2.9.25-minecraft-26.3
           path: |
             build/libs/*.jar
             _build_src/build/libs/*.jar
