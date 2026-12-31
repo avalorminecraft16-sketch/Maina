@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive="kotyara-v2.9.29-source.zip"
+          archive="kotyara-v2.9.30-source.zip"
           if [[ -f "$archive" ]]; then
             echo "Using versioned source archive: $archive"
             rm -rf _build_src
@@ -46,7 +46,7 @@ jobs:
             echo "No versioned source archive found; building repository root."
             echo "BUILD_DIR=." >> "$GITHUB_ENV"
           else
-            echo "Expected kotyara-v2.9.29-source.zip or root build.gradle was not found."
+            echo "Expected kotyara-v2.9.30-source.zip or root build.gradle was not found."
             exit 1
           fi
 
@@ -70,7 +70,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kotyara-2.9.29-minecraft-26.3
+          name: kotyara-2.9.30-minecraft-26.3
           path: |
             build/libs/*.jar
             _build_src/build/libs/*.jar
